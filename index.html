@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayGuard — Verify the payment before you send it</title>
+<style>
+  :root{--ink:#14181d;--muted:#5b6572;--line:#d8dee4;--panel:#f6f8fa;--blue:#0969da;
+    --red:#c81e1e;--red-bg:#fdf0f0;--amber:#9a6700;--amber-bg:#fdf6e0;--green:#1a7f37;--green-bg:#eef7f0}
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);font-size:16px;line-height:1.45}
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line)}
+  header .logo{font-size:24px;font-weight:700;letter-spacing:-.02em}
+  header .tag{color:var(--muted)} .badge{margin-left:auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:4px 12px;font-size:14px;color:var(--muted)}
+  #strip{padding:12px 24px;font-size:20px;font-weight:600;border-bottom:1px solid var(--line)}
+  #strip.stop{background:var(--red-bg);color:var(--red)} #strip.check{background:var(--amber-bg);color:var(--amber)}
+  #strip.match{background:var(--green-bg);color:var(--green)}
+  #strip .counts{font-size:16px;font-weight:400;color:var(--muted);margin-left:12px}
+  main{display:grid;grid-template-columns:320px 1fr;min-height:calc(100vh - 130px)}
+  aside{border-right:1px solid var(--line);padding:16px;background:#fff}
+  aside h2{font-size:16px;margin:0 0 8px;color:var(--muted);font-weight:600}
+  .msg{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;
+    padding:12px;margin-bottom:8px;cursor:pointer;font:inherit}
+  .msg:hover{border-color:var(--blue)} .msg.active{border-color:var(--blue);background:#f0f6ff}
+  .msg .subj{font-weight:600} .msg .meta{color:var(--muted);font-size:14px;margin-top:2px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+  .dot.stop{background:var(--red)} .dot.check{background:#d4a017} .dot.match{background:var(--green)}
+  textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:14px}
+  select{font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px;width:100%;margin-bottom:8px}
+  button.primary{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;width:100%}
+  section{padding:24px;max-width:980px}
+  .gate{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:stretch;margin-bottom:8px}
+  .node{border:1px solid var(--line);border-radius:8px;padding:16px;background:var(--panel);font-size:18px}
+  .node .big{font-size:32px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+  .gatebar{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:8px;
+    padding:16px 20px;font-size:24px;font-weight:800;min-width:190px;text-align:center}
+  .gatebar.stop{background:var(--red);color:#fff} .gatebar.check{background:#f5c542;color:#4a3600}
+  .gatebar.match{background:var(--green);color:#fff}
+  .verdict-line{font-size:24px;font-weight:700;margin:12px 0 28px}
+  h3{font-size:20px;margin:28px 0 12px}
+  .diffrow{display:grid;grid-template-columns:150px 1fr auto 1fr auto;gap:12px;align-items:center;
+    border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:8px;background:#fff}
+  .diffrow .field{color:var(--muted);font-weight:600}
+  .diffrow .val{font-family:ui-monospace,Menlo,monospace;font-size:18px;word-break:break-all}
+  .diffrow.hero .val{font-size:36px;font-weight:700}
+  .diffrow .arrow{color:var(--muted);font-size:20px}
+  .chip{border-radius:999px;padding:3px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+  .chip.stop{background:var(--red-bg);color:var(--red)} .chip.check{background:var(--amber-bg);color:var(--amber)}
+  .chip.match{background:var(--green-bg);color:var(--green)}
+  .rangebar{position:relative;height:14px;background:#e8edf1;border-radius:7px;margin-top:8px}
+  .rangeband{position:absolute;top:0;height:14px;background:#9ec5ef;border-radius:7px}
+  .rangemark{position:absolute;top:-4px;width:6px;height:22px;border-radius:3px;background:var(--ink)}
+  .rangemark.out{background:var(--red)}
+  .stack{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin-bottom:16px}
+  .stack div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;min-width:0}
+  .stack .s-stop{background:var(--red)} .stack .s-check{background:#d4a017} .stack .s-match{background:var(--green)}
+  .catrow{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;margin-bottom:8px}
+  .catbar{display:flex;height:20px;border-radius:5px;overflow:hidden;background:#e8edf1}
+  .catbar div{height:100%} .catbar .s-stop{background:var(--red)} .catbar .s-check{background:#d4a017} .catbar .s-match{background:var(--green)}
+  .signal{display:flex;gap:10px;align-items:baseline;padding:10px 4px;border-bottom:1px solid var(--line)}
+  .signal .ev{color:var(--muted)}
+  .checklist{border:1px solid var(--line);border-radius:8px;padding:8px 20px;background:#fff}
+  .checklist label{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line);font-size:18px;cursor:pointer}
+  .checklist label:last-child{border-bottom:0}
+  .checklist input{width:22px;height:22px;margin-top:2px}
+  .phone-big{font-size:32px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+  .phone-bad{color:var(--muted);text-decoration:line-through;font-family:ui-monospace,Menlo,monospace}
+  details{border:1px solid var(--line);border-radius:8px;padding:14px 18px;margin-top:12px;background:var(--panel)}
+  details summary{cursor:pointer;font-weight:600;font-size:18px}
+  pre{white-space:pre-wrap;font-size:14px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
+  .audit{font-size:14px;color:var(--muted)} .audit div{padding:6px 0;border-bottom:1px solid var(--line)}
+  .decision{display:flex;gap:12px;margin-top:16px}
+  .decision button{flex:1;padding:12px;border-radius:8px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .decision button:hover{border-color:var(--blue)}
+  footer{padding:16px 24px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+  @media(max-width:820px){main{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}
+    .gate{grid-template-columns:1fr}.diffrow{grid-template-columns:1fr;gap:4px}.diffrow .arrow{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">PayGuard</div>
+  <div class="tag">Verify the payment before you send it.</div>
+  <div class="badge">Sample data — all companies and accounts are fictional</div>
+</header>
+<div id="strip"></div>
+<main>
+  <aside>
+    <h2>Sample inbox</h2>
+    <div id="inbox"></div>
+    <h2 style="margin-top:24px">Or paste an email</h2>
+    <select id="vendorPick" aria-label="Vendor record to compare against"></select>
+    <textarea id="paste" placeholder="From: Dana &lt;dana@example.com&gt;&#10;Subject: Invoice&#10;&#10;Paste the full email here, headers included if you have them."></textarea>
+    <button class="primary" id="analyzeBtn" style="margin-top:8px">Check this email</button>
+  </aside>
+  <section id="result"></section>
+</main>
+<footer>Deterministic rules decide the verdict — no AI model can override the bank-account hard gate. Demo runs entirely in your browser; nothing is uploaded.</footer>
+<script src="payguard.js"></script>
+<script>
+(function(){
+  var PG = window.PayGuard, audit = [], current = null;
+  var inbox = document.getElementById('inbox'), result = document.getElementById('result'), strip = document.getElementById('strip');
+  var esc = function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+  var stateOf = function(v){return v==='Do not pay yet'?'stop':(v==='Check before paying'?'check':'match');};
+
+  PG.VENDORS.forEach(function(v){
+    var o=document.createElement('option');o.value=v.id;o.textContent='Compare against: '+v.name;
+    document.getElementById('vendorPick').appendChild(o);
+  });
+
+  PG.SAMPLES.forEach(function(s){
+    var r = PG.analyzeSample(s);
+    var b = document.createElement('button'); b.className='msg'; b.dataset.id=s.id;
+    b.innerHTML = '<div class="subj"><span class="dot '+stateOf(r.verdict)+'"></span>'+esc(s.subject)+'</div>'+
+      '<div class="meta">'+esc(s.label)+' · '+(r.parsed.amount?'$'+r.parsed.amount.toLocaleString():'')+'</div>';
+    b.onclick = function(){ select(s.id); };
+    inbox.appendChild(b);
+  });
+
+  function log(action){
+    audit.push({at:new Date().toISOString(), action:action});
+    var el=document.getElementById('audit');
+    if(el) el.innerHTML = audit.map(function(a){return '<div>'+esc(a.at.replace('T',' ').slice(0,19))+' UTC — '+esc(a.action)+'</div>';}).join('');
+  }
+
+  function render(r, title){
+    current = r;
+    var st = stateOf(r.verdict);
+    var counts = {stop:0,check:0,match:0};
+    r.signals.forEach(function(s){counts[s.severity]++;});
+    strip.className = st;
+    strip.innerHTML = esc(r.verdict)+'<span class="counts">'+counts.stop+' stops · '+counts.check+' checks · '+counts.match+' matched</span>';
+
+    var onFile = r.vendor.accounts[0], asked = r.parsed.accountLast4;
+    var gateWord = st==='stop'?'■ STOPPED':(st==='check'?'◐ CHECK FIRST':'▶ CLEAR');
+    var rightNode = st==='match'
+      ? 'Account on file confirmed<br><span class="big">•••• '+onFile.last4+'</span>'
+      : 'Before any payment<br><strong>Call the number on file first</strong>';
+    var html = '<div class="gate"><div class="node">Email asks to pay<br><span class="big">•••• '+esc(asked||'????')+'</span>'+
+      (r.parsed.amount?'<br>$'+r.parsed.amount.toLocaleString():'')+'</div>'+
+      '<div class="gatebar '+st+'">'+gateWord+'</div>'+
+      '<div class="node">'+rightNode+'</div></div>';
+    html += '<div class="verdict-line">'+(st==='stop'
+      ? 'Do not pay yet — a bank-account change never passes on email alone.'
+      : st==='check' ? 'Check before paying — something differs from this vendor\u2019s history.'
+      : 'Looks consistent — every check matches this vendor\u2019s history.')+'</div>';
+
+    html += '<h3>What changed</h3>';
+    r.diff.forEach(function(d){
+      var chip = d.status==='stop'?'Changed':(d.status==='check'?'Check':'Matched');
+      html += '<div class="diffrow'+(d.hero?' hero':'')+'"><div class="field">'+esc(d.field)+'</div>'+
+        '<div><div style="color:var(--muted);font-size:14px">On file</div><div class="val">'+esc(d.oldValue)+'</div></div>'+
+        '<div class="arrow">→</div>'+
+        '<div><div style="color:var(--muted);font-size:14px">In this email</div><div class="val">'+esc(d.newValue)+'</div>';
+      if(d.range){
+        var max = Math.max(d.range[1], d.value) * 1.15;
+        var left = d.range[0]/max*100, width=(d.range[1]-d.range[0])/max*100, mark=d.value/max*100;
+        var out = d.value<d.range[0]||d.value>d.range[1];
+        html += '<div class="rangebar"><div class="rangeband" style="left:'+left+'%;width:'+width+'%"></div>'+
+          '<div class="rangemark'+(out?' out':'')+'" style="left:calc('+mark+'% - 3px)"></div></div>';
+      }
+      html += '</div><span class="chip '+d.status+'">'+chip+'</span></div>';
+    });
+
+    html += '<h3>Where the risk sits</h3><div class="stack">'+
+      (counts.stop?'<div class="s-stop" style="flex:'+counts.stop+'">'+counts.stop+' stops</div>':'')+
+      (counts.check?'<div class="s-check" style="flex:'+counts.check+'">'+counts.check+' checks</div>':'')+
+      (counts.match?'<div class="s-match" style="flex:'+counts.match+'">'+counts.match+' matched</div>':'')+'</div>';
+    ['Sender','Account','Amount','Language'].forEach(function(cat){
+      var cs={stop:0,check:0,match:0};
+      r.signals.forEach(function(s){if(s.category===cat)cs[s.severity]++;});
+      var total=cs.stop+cs.check+cs.match; if(!total)return;
+      html += '<div class="catrow"><div>'+cat+'</div><div class="catbar">'+
+        (cs.stop?'<div class="s-stop" style="flex:'+cs.stop+'"></div>':'')+
+        (cs.check?'<div class="s-check" style="flex:'+cs.check+'"></div>':'')+
+        (cs.match?'<div class="s-match" style="flex:'+cs.match+'"></div>':'')+'</div></div>';
+    });
+    r.signals.forEach(function(s){
+      html += '<div class="signal"><span class="dot '+s.severity+'"></span><div><strong>'+esc(s.label)+'</strong>'+
+        (s.evidence?' <span class="ev">— '+esc(s.evidence)+'</span>':'')+'</div></div>';
+    });
+
+    if(st!=='match'){
+      var contact=r.vendor.contacts[0];
+      var badPhone=r.parsed.phones.filter(function(p){return p.replace(/\D/g,'')!==contact.phoneOnFile.replace(/\D/g,'');})[0];
+      html += '<h3>Callback checklist</h3><div class="checklist">'+
+        '<label><input type="checkbox" class="step"><span>Call '+esc(contact.name)+' at the number already on file:<br><span class="phone-big">'+esc(contact.phoneOnFile)+'</span>'+
+        (badPhone?'<br><span class="phone-bad">'+esc(badPhone)+'</span> — do not call the number in the email':'')+'</span></label>'+
+        '<label><input type="checkbox" class="step"><span>Ask them to read the account ending digits out loud. Do not read the new digits to them first.</span></label>'+
+        '<label><input type="checkbox" class="step"><span>Get a second person to approve before any account change is saved.</span></label></div>';
+    }
+    html += '<div class="decision"><button data-d="Held">Hold payment</button><button data-d="Rejected">Reject</button><button data-d="Paid after callback">Paid after callback</button></div>';
+    html += '<details><summary>Email evidence</summary><pre>'+esc(r.raw)+'</pre></details>';
+    html += '<details open><summary>Audit log</summary><div class="audit" id="audit"></div>'+
+      '<button class="primary" id="exportBtn" style="margin-top:12px;width:auto">Export audit record (JSON)</button></details>';
+    result.innerHTML = html;
+    log('Checked "'+title+'" → '+r.verdict);
+    Array.prototype.forEach.call(result.querySelectorAll('.step'),function(cb,i){
+      cb.onchange=function(){ if(cb.checked) log('Callback step '+(i+1)+' completed'); };
+    });
+    Array.prototype.forEach.call(result.querySelectorAll('.decision button'),function(b){
+      b.onclick=function(){ log('Decision recorded: '+b.dataset.d); b.textContent='✓ '+b.dataset.d; };
+    });
+    document.getElementById('exportBtn').onclick=function(){
+      var blob=new Blob([JSON.stringify({verdict:r.verdict,signals:r.signals,audit:audit},null,2)],{type:'application/json'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='payguard-audit.json';a.click();
+    };
+  }
+
+  function select(id){
+    Array.prototype.forEach.call(inbox.children,function(b){b.classList.toggle('active',b.dataset.id===id);});
+    var s=PG.SAMPLES.filter(function(x){return x.id===id;})[0];
+    render(PG.analyzeSample(s), s.subject);
+  }
+  document.getElementById('analyzeBtn').onclick=function(){
+    var vendor=PG.VENDORS.filter(function(v){return v.id===document.getElementById('vendorPick').value;})[0];
+    var raw=document.getElementById('paste').value;
+    var parsed=PG.parseEmail(raw), r=PG.analyze(parsed,vendor);
+    r.parsed=parsed;r.vendor=vendor;r.raw=raw;
+    Array.prototype.forEach.call(inbox.children,function(b){b.classList.remove('active');});
+    render(r,'pasted email');
+  };
+  select('attack-thread');
+})();
+</script>
+</body>
+</html>
